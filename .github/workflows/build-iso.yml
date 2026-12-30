@@ -1,0 +1,27 @@
+name: Build BananaOS.iso
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source if uploaded as a zip
+        run: if [ -f banana-os-source.zip ]; then unzip -o banana-os-source.zip; fi
+      - name: Build ISO
+        run: docker run --rm --privileged -v "$PWD:/src" debian:trixie bash -c "cp -r /src /build && cd /build && bash build.sh && cp BananaOS.iso BananaOS.iso.sha256 /src/"
+      - uses: actions/upload-artifact@v4
+        with: { name: BananaOS-iso, path: "BananaOS.iso*", compression-level: 0 }
+      - name: Boot test in QEMU (BIOS and UEFI)
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-x86 ovmf socat
+          sudo chmod 666 /dev/kvm
+          for mode in bios uefi; do
+            fw=""; [ $mode = uefi ] && fw="-bios /usr/share/ovmf/OVMF.fd"
+            qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 2 $fw -cdrom BananaOS.iso -display none -vga std \
+              -monitor unix:mon.sock,server,nowait &
+            sleep 180
+            echo "screendump $PWD/$mode.ppm" | socat - unix-connect:mon.sock
+            sleep 3; kill $!; wait || true
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: boot-screenshots, path: "*.ppm" }
