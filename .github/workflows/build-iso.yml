@@ -8,7 +8,7 @@ jobs:
       - name: Unpack source if uploaded as a zip
         run: if [ -f banana-os-source.zip ]; then unzip -o banana-os-source.zip; fi
       - name: Build ISO
-        run: docker run --rm --privileged -v "$PWD:/src" debian:trixie bash -c "cp -r /src /build && cd /build && bash build.sh && cp BananaOS.iso BananaOS.iso.sha256 /src/"
+        run: docker run --rm --privileged -v "$PWD:/src" debian:trixie bash -c "cp -r /src /build && cd /build && sed -i 's|^lb config$|lb config; mkdir -p config/includes.binary/boot/grub/fonts; cp /usr/share/grub/unicode.pf2 config/includes.binary/boot/grub/fonts/|' build.sh && bash build.sh && cp BananaOS.iso BananaOS.iso.sha256 /src/"
       - uses: actions/upload-artifact@v4
         with: { name: BananaOS-iso, path: "BananaOS.iso*", compression-level: 0 }
       - name: Boot test in QEMU (BIOS and UEFI)
